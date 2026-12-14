@@ -1,74 +1,108 @@
-* {
-  box-sizing: border-box;
+import React, { useEffect, useState } from "react";
+import { supabase } from "./supabaseClient";
+
+export default function App() {
+  const [session, setSession] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setLoading(false);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, session) => setSession(session)
+    );
+
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  if (loading) return <p>Inafungua mfumo...</p>;
+
+  return (
+    <main>
+      <header>
+        <h1>Birgitta Nursery School</h1>
+        <p>MFUMO WA USIMAMIZI WA SHULE</p>
+      </header>
+
+      {!session ? (
+        <Login />
+      ) : (
+        <Dashboard session={session} />
+      )}
+    </main>
+  );
 }
 
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: #f1f5f9;
-  color: #1e293b;
-}
+function Login() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
 
-header {
-  background: #14532d;
-  color: white;
-  padding: 25px;
-  text-align: center;
-}
+  async function login(e) {
+    e.preventDefault();
+    setMessage("Inaingia...");
 
-main {
-  max-width: 1100px;
-  margin: 25px auto;
-  padding: 15px;
-}
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password
+    });
 
-h1, h2, h3 {
-  margin-top: 0;
-}
-
-button {
-  background: #15803d;
-  color: white;
-  border: none;
-  padding: 12px 18px;
-  border-radius: 6px;
-  cursor: pointer;
-  margin: 5px;
-}
-
-button:hover {
-  background: #166534;
-}
-
-input, select, textarea {
-  width: 100%;
-  padding: 12px;
-  margin: 8px 0;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-}
-
-.card {
-  background: white;
-  padding: 20px;
-  border-radius: 10px;
-  margin-bottom: 15px;
-  box-shadow: 0 2px 8px #00000010;
-}
-
-table {
-  background: white;
-  width: 100%;
-}
-
-th, td {
-  padding: 12px;
-  border-bottom: 1px solid #ddd;
-  text-align: left;
-}
-
-@media (max-width: 600px) {
-  main {
-    padding: 10px;
+    setMessage(error ? error.message : "Umefanikiwa kuingia.");
   }
+
+  return (
+    <section className="card">
+      <h2>Ingia kwenye mfumo</h2>
+      <form onSubmit={login}>
+        <input
+          type="email"
+          placeholder="Barua pepe"
+          value={email}
+          onChange={e => setEmail(e.target.value)}
+          required
+        />
+        <input
+          type="password"
+          placeholder="Password"
+          value={password}
+          onChange={e => setPassword(e.target.value)}
+          required
+        />
+        <button type="submit">Ingia</button>
+      </form>
+      <p>{message}</p>
+    </section>
+  );
+}
+
+function Dashboard({ session }) {
+  const [role, setRole] = useState("");
+
+  useEffect(() => {
+    supabase
+      .from("profiles")
+      .select("role,full_name")
+      .eq("id", session.user.id)
+      .single()
+      .then(({ data }) => setRole(data?.role || ""));
+  }, [session]);
+
+  return (
+    <section className="card">
+      <h2>Karibu Birgitta Nursery School</h2>
+      <p>Mtumiaji: {session.user.email}</p>
+      <p>Cheo: {role || "Inapakia..."}</p>
+
+      {role === "admin" && (
+        <h3>Sehemu ya Admin</h3>
+      )}
+
+      <button onClick={() => supabase.auth.signOut()}>
+        Toka
+      </button>
+    </section>
+  );
 }
