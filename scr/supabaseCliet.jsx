@@ -1,8 +1,8 @@
-
 import { createClient } from "@supabase/supabase-js";
 
-const supabaseUrl = "WEKA_SUPABASE_URL";
-const supabaseAnonKey = "WEKA_SUPABASE_ANON_KEY";
+const supabaseUrl = "https://fztowxprebuuyvhcxjna.supabase.co";
+
+const supabaseAnonKey = "WEKA_KEY_YAKO_HAPA";
 
 export const supabase = createClient(
   supabaseUrl,
