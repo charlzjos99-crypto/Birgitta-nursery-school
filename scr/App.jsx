@@ -1,63 +1,108 @@
-
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { supabase } from "./supabaseClient";
+import ManageUsers from "./ManageUsers";
 
 export default function App() {
-  const modules = [
-    "Usajili wa Wanafunzi",
-    "Usimamizi wa Watumiaji",
-    "Ada na Malipo",
-    "Mitihani na Matokeo",
-    "Mahudhurio",
-    "Matangazo ya Shule",
-    "SMS kwa Wazazi",
-    "Ripoti za Shule"
-  ];
+  const [session, setSession] = useState(null);
+  const [role, setRole] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setLoading(false);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        setSession(session);
+        setRole("");
+      }
+    );
+
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!session) {
+      setRole("");
+      return;
+    }
+
+    supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", session.user.id)
+      .single()
+      .then(({ data }) => setRole(data?.role || ""));
+  }, [session]);
+
+  if (loading) return <p>Inafungua mfumo...</p>;
 
   return (
-    <div style={{
-      fontFamily: "Arial",
-      padding: 20,
-      maxWidth: 1000,
-      margin: "auto"
-    }}>
-      <header style={{
-        background: "#14532d",
-        color: "white",
-        padding: 25,
-        borderRadius: 12,
-        textAlign: "center"
-      }}>
+    <main>
+      <header>
         <h1>Birgitta Nursery School</h1>
-        <p>School Management System</p>
-        <p>Kibaya, Kiteto</p>
+        <p>MFUMO WA USIMAMIZI WA SHULE</p>
       </header>
 
-      <h2>Karibu kwenye Mfumo wa Shule</h2>
+      {!session ? (
+        <Login />
+      ) : (
+        <>
+          <section className="card">
+            <h2>Karibu kwenye mfumo</h2>
+            <p>{session.user.email}</p>
+            <p>Cheo: {role || "Inapakia..."}</p>
+            <button onClick={() => supabase.auth.signOut()}>
+              Toka
+            </button>
+          </section>
 
-      <div style={{
-        display: "grid",
-        gridTemplateColumns:
-          "repeat(auto-fit,minmax(190px,1fr))",
-        gap: 15
-      }}>
-        {modules.map((item, index) => (
-          <div key={index} style={{
-            padding: 20,
-            background: "#f0fdf4",
-            border: "1px solid #bbf7d0",
-            borderRadius: 10
-          }}>
-            <h3>{item}</h3>
-          </div>
-        ))}
-      </div>
+          {role === "admin" && <ManageUsers />}
+          {role === "accountant" && <h2>Sehemu ya Mhasibu</h2>}
+          {role === "teacher" && <h2>Sehemu ya Mwalimu</h2>}
+        </>
+      )}
+    </main>
+  );
+}
 
-      <footer style={{
-        textAlign: "center",
-        marginTop: 30
-      }}>
-        © 2026 Birgitta Nursery School
-      </footer>
-    </div>
+function Login() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+
+  async function login(e) {
+    e.preventDefault();
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password
+    });
+    setMessage(error ? error.message : "Umeingia.");
+  }
+
+  return (
+    <section className="card">
+      <h2>Ingia kwenye mfumo</h2>
+      <form onSubmit={login}>
+        <input
+          type="email"
+          placeholder="Barua pepe"
+          value={email}
+          onChange={e => setEmail(e.target.value)}
+          required
+        />
+        <input
+          type="password"
+          placeholder="Password"
+          value={password}
+          onChange={e => setPassword(e.target.value)}
+          required
+        />
+        <button type="submit">Ingia</button>
+      </form>
+      <p>{message}</p>
+    </section>
   );
 }
